@@ -1,0 +1,45 @@
+name: ru-build
+
+# Builds the Russian-localized public Windows installer and uploads it as an artifact.
+# No release is created, no write permissions are needed.
+on:
+  push:
+    branches: ["ru-localization"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: install dependencies
+        run: npm ci
+
+      - name: check the renderer wiring
+        run: node build/check-wiring.js
+
+      - name: build the installer (public build, Russian UI)
+        run: npx electron-builder --win nsis --publish never --config build/public.config.js
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: sha256
+        run: sha256sum dist-public/Tele2Drive-Public-*-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tele2drive-ru-setup
+          path: dist-public/Tele2Drive-Public-*-setup.exe
+          if-no-files-found: error

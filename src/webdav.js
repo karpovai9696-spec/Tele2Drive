@@ -62,12 +62,12 @@ class DriveServer {
     if (e && e.cancelado) {
       // Cancelled by the user (Transfers card) or by the client dropping the connection: the socket
       // is usually already gone, so there is nothing to answer.
-      if (!res.destroyed && !res.writableEnded) { try { res.writeHead(499, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Upload cancelled'); } catch { /* socket gone */ } }
+      if (!res.destroyed && !res.writableEnded) { try { res.writeHead(499, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Загрузка отменена'); } catch { /* socket gone */ } }
       return;
     }
     const map = { ENOENT: 404, EEXIST: 412, EISDIR: 405, ENOTDIR: 409, EPERM: 403, EACCES: 403, EINVAL: 400 };
     const code = map[e.code] || 500;
-    if (code === 500) this.log('Error:', e.stack || e.message);
+    if (code === 500) this.log('Ошибка:', e.stack || e.message);
     if (res.destroyed || res.writableEnded) return;
     if (!res.headersSent) { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); }
     res.end(String(e.message || e));
@@ -187,8 +187,8 @@ class DriveServer {
       }
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
-      this.log('Encrypted file without the password on this PC:', node.path, '(enter the password in Options > Encryption)');
-      res.writeHead(403); return res.end('Encrypted file: the encryption password is missing on this PC');
+      this.log('Зашифрованный файл, а на этом ПК нет пароля:', node.path, '(введи пароль в Настройках → «Шифрование файлов»)');
+      res.writeHead(403); return res.end('Зашифрованный файл: на этом ПК нет пароля шифрования');
     }
     const ext = path.extname(node.path).toLowerCase();
     const headers = {
@@ -224,12 +224,12 @@ class DriveServer {
       }
       res.end();
     } catch (e) {
-      this.log('Failed to read', node.path, e.message);
+      this.log('Не удалось прочитать', node.path, e.message);
       if (e && e.code === 'ENOENT' && !aborted && this.index.get(node.path)) {
         try {
           const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(node.path) : false;
           const removed = this.index.remove(node.path);
-          this.log(`Removed missing file from index (deleted on Telegram): ${node.path}`);
+          this.log(`Убрал из индекса пропавший файл (удалён в Telegram): ${node.path}`);
           if (!manter && removed.length > 1) this._deleteOrphans(removed).catch(() => {});
         } catch {}
       }
@@ -245,10 +245,10 @@ class DriveServer {
     if (exp) {
       this.cancelados.delete(p);
       if (exp > Date.now()) {
-        this.log('Upload cancelled (retry refused):', p);
+        this.log('Загрузка отменена (повтор отклонён):', p);
         req.resume();
         res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' });
-        return res.end('Upload cancelled');
+        return res.end('Загрузка отменена');
       }
     }
     let parent = this.index.get(parentOf(p));
@@ -256,9 +256,9 @@ class DriveServer {
       // Some clients (rclone in direct mode) can send the file before the folder's MKCOL lands.
       // Create the missing parents instead of failing: a 409 here loses the whole upload.
       try { this.index.mkdirp(parentOf(p)); parent = this.index.get(parentOf(p)); } catch { parent = null; }
-      if (parent && parent.type === 'dir') this.log('Created missing folder for upload:', parentOf(p));
+      if (parent && parent.type === 'dir') this.log('Создал недостающую папку для загрузки:', parentOf(p));
     }
-    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('Parent folder does not exist'); }
+    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('Родительская папка не существует'); }
     const existing = this.index.get(p);
     if (existing && existing.type === 'dir') { await this._readBody(req); res.writeHead(405); return res.end(); }
 
@@ -316,10 +316,10 @@ class DriveServer {
           if (noEnvio >= PART_SIZE) await fechar();
         }
       }
-      if (fim || req.aborted) { const e = new Error('Upload cancelled'); e.cancelado = true; throw e; }
+      if (fim || req.aborted) { const e = new Error('Загрузка отменена'); e.cancelado = true; throw e; }
       if (envio && noEnvio > 0) await fechar();
       const recebido = parts.reduce((a, x) => a + x.size, 0);
-      if (total !== null && recebido !== total) throw new Error(`Incomplete upload (${recebido} of ${total} bytes)`);
+      if (total !== null && recebido !== total) throw new Error(`Неполная загрузка (${recebido} из ${total} байт)`);
     } catch (e) {
       if (cancelado || fim) e.cancelado = true;
       if (envio) envio.cancelar();
@@ -331,7 +331,7 @@ class DriveServer {
         for (const [k, v] of this.cancelados) if (v <= agora) this.cancelados.delete(k);
         this.cancelados.set(p, agora + this.carenciaCancelado);
       }
-      if (e.cancelado) this.log('Upload cancelled:', p);
+      if (e.cancelado) this.log('Загрузка отменена:', p);
       throw e;
     }
     this._untrack(t);
@@ -340,7 +340,7 @@ class DriveServer {
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
-    this.log(`Sent to Telegram: ${p} (${(size / 1048576).toFixed(1)} MB in ${Math.round(seg)} s${chave ? ', encrypted' : ''})`);
+    this.log(`Отправлено в Telegram: ${p} (${(size / 1048576).toFixed(1)} МБ за ${Math.round(seg)} с${chave ? ', зашифровано' : ''})`);
     await this._deleteOrphans(old, this.carenciaApagar);
     res.writeHead(existing ? 204 : 201);
     res.end();
@@ -364,7 +364,7 @@ class DriveServer {
       grupos.get(k).add(x.msgId);
     }
     for (const [k, ids] of grupos) {
-      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('Could not delete old messages', e.message); }
+      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('Не удалось удалить старые сообщения', e.message); }
     }
   }
 
@@ -389,7 +389,7 @@ class DriveServer {
 
   async _moveCopy(req, res, p) {
     const destHeader = req.headers.destination;
-    if (!destHeader) { res.writeHead(400); return res.end('Missing Destination'); }
+    if (!destHeader) { res.writeHead(400); return res.end('Нет заголовка Destination'); }
     let dest;
     try { dest = norm(decodeURIComponent(new URL(destHeader, 'http://x').pathname)); } catch { res.writeHead(400); return res.end(); }
     const overwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F';

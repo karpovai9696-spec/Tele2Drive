@@ -91,7 +91,7 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
     c.lastId = maior;
     c.sinc = Date.now();
     index.changed();
-    if (log) log(`Sync: ${c.title} -> ${novos} new file(s).`);
+    if (log) log(`Синхронизация: ${c.title} → новых файлов: ${novos}.`);
   }
   return total;
 }
@@ -110,11 +110,11 @@ function migrarCategorias(index, log) {
   for (const p of alvos) {
     const m = p.match(RE_CATEGORIA_ANTIGA);
     const novo = `${PASTA_RAIZ}/${m[1]}/${CATEGORIAS_ANTIGAS[m[2]]}`;
-    if (index.get(novo)) { if (log) log(`Category migration: kept ${p} (${novo} already exists).`); continue; }
+    if (index.get(novo)) { if (log) log(`Перенос категорий: оставил ${p} (${novo} уже существует).`); continue; }
     try { index.move(p, novo); movidos++; }
-    catch (e) { if (log) log(`Category migration failed for ${p}:`, e.message); }
+    catch (e) { if (log) log(`Не удалось перенести категорию ${p}:`, e.message); }
   }
-  if (movidos && log) log(`Category migration: ${movidos} folder(s) renamed to English.`);
+  if (movidos && log) log(`Перенос категорий: переименовано папок: ${movidos} (названия категорий теперь английские).`);
   return movidos;
 }
 
@@ -215,7 +215,7 @@ async function reconciliarMensagensPrincipal(tg, index, log, apagarOrfas) {
     removidos++;
     if (apagarOrfas && restos.length > 1) await apagarOrfas(restos).catch(() => {});
   }
-  if (removidos && log) log(`Main channel: ${removidos} file(s) deleted on Telegram removed from the drive.`);
+  if (removidos && log) log(`Основной канал: с диска убрано файлов, удалённых в Telegram: ${removidos}.`);
   return removidos;
 }
 

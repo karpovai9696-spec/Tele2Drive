@@ -36,10 +36,11 @@ const checks = {
     .every((k) => preload.includes(k)),
   'stub-preload knows update fns': ['verificarAtualizacao', 'ignorarAtualizacao', 'abrirAtualizacao']
     .every((k) => stub.includes(k)),
-  // the update banner may only ever open this project's own release page
-  'update link restricted': /url\.startsWith\(`https:\/\/github\.com\/\$\{atualizacao\.REPO\}\/releases\//.test(main),
+  // Russian fork: upstream English builds must never be offered or opened from the update banner
+  'updates disabled (RU fork)': /ipcMain\.handle\('verificarAtualizacao', wrap\(async \(\) => \(\{ disponivel: false/.test(main)
+    && !/atualizacao\.buscarRelease|releases\/latest/.test(main),
   'no youtube link': !/youtube|YT_URL|abrirLink/i.test(main + js + html),
-  'footer credit': /Modified by <b>dimzfrantic<\/b> · Based on Xerife TeleDisco/.test(html),
+  'footer credit': /<b>dimzfrantic<\/b>/.test(html) && /Xerife TeleDisco/.test(html),
 };
 let bad = 0;
 for (const [k, v] of Object.entries(checks)) { console.log((v ? 'ok   ' : 'FAIL ') + k); if (!v) bad++; }

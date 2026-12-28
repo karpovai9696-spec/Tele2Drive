@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const { version } = require('../package.json');
 const RAIZ = path.join(__dirname, '..');
-const RE = /^Tele2Drive-(?:Public-)?(\d+\.\d+\.\d+)-/;
+// Version can carry a suffix (0.11.1-ru.1): take everything between the prefix and the target name.
+const RE = /^Tele2Drive-(?:Public-)?(.+?)-(?:setup|portable)\.exe$/;
 const LIXO = new Set(['win-unpacked', 'builder-debug.yml', 'latest.yml']);
 
 for (const sub of ['dist', 'dist-public']) {
